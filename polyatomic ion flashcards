@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Polyatomic Ion Flashcards</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#eef2f7;margin:0;padding:20px;text-align:center;color:#222}
+  h1{margin:10px 0 4px}
+  #progress{color:#555;margin-bottom:12px}
+  .controls{margin:16px 0}
+  button,select{font-size:1rem;padding:10px 16px;margin:4px;border:0;border-radius:8px;background:#3b6fd4;color:#fff;cursor:pointer}
+  select{background:#fff;color:#222;border:1px solid #bbb}
+  button:hover{background:#2c58b0}
+  .scene{width:min(420px,92vw);height:260px;margin:0 auto;perspective:1000px}
+  .card{position:relative;width:100%;height:100%;transition:transform .6s;transform-style:preserve-3d;cursor:pointer}
+  .card.flipped{transform:rotateY(180deg)}
+  .face{position:absolute;inset:0;backface-visibility:hidden;border-radius:16px;box-shadow:0 6px 18px rgba(0,0,0,.18);
+        display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;background:#fff}
+  .back{transform:rotateY(180deg);background:#fff8e1}
+  .name{font-size:2rem;font-weight:700}
+  .formula{font-size:2.6rem;font-weight:700;color:#3b6fd4}
+  .charge{font-weight:600;margin:4px 0 8px}
+  .desc{font-size:1rem;line-height:1.4}
+  .hint{position:absolute;bottom:10px;font-size:.8rem;color:#888}
+</style>
+</head>
+<body>
+<h1>Polyatomic Ion Flashcards</h1>
+<div id="progress"></div>
+
+<div class="scene">
+  <div class="card" id="card" onclick="flip()">
+    <div class="face front">
+      <div class="name" id="fname"></div>
+      <div class="hint">Click to flip</div>
+    </div>
+    <div class="face back">
+      <div class="formula" id="bformula"></div>
+      <div class="charge" id="bcharge"></div>
+      <div class="desc" id="bdesc"></div>
+    </div>
+  </div>
+</div>
+
+<div class="controls">
+  <button onclick="prev()">← Prev</button>
+  <button onclick="flip()">Flip</button>
+  <button onclick="next()">Next →</button>
+</div>
+<div class="controls">
+  <button onclick="shuffle()">Shuffle</button>
+  <select id="filter" onchange="applyFilter()">
+    <option value="all">All ions</option>
+    <option value="+1">+1</option>
+    <option value="-1">−1</option>
+    <option value="-2">−2</option>
+    <option value="-3">−3</option>
+  </select>
+  <select id="mode" onchange="render()">
+    <option value="name">Front: name</option>
+    <option value="formula">Front: formula</option>
+  </select>
+</div>
+
+<script>
+const ions = [
+ {n:"Ammonium",f:"NH<sub>4</sub><sup>+</sup>",c:"+1",d:"Positive ion formed when ammonia gains an H⁺. Found in fertilizers and cleaners."},
+ {n:"Hydronium",f:"H<sub>3</sub>O<sup>+</sup>",c:"+1",d:"Water plus an extra H⁺. It is what makes a solution acidic."},
+ {n:"Hydroxide",f:"OH<sup>−</sup>",c:"−1",d:"One oxygen bonded to one hydrogen. It makes solutions basic."},
+ {n:"Nitrite",f:"NO<sub>2</sub><sup>−</sup>",c:"−1",d:"One fewer oxygen than nitrate. Used in curing meats."},
+ {n:"Nitrate",f:"NO<sub>3</sub><sup>−</sup>",c:"−1",d:"Common in fertilizers; nearly all nitrate salts dissolve in water."},
+ {n:"Cyanide",f:"CN<sup>−</sup>",c:"−1",d:"Carbon triple-bonded to nitrogen. Highly toxic."},
+ {n:"Thiocyanate",f:"SCN<sup>−</sup>",c:"−1",d:"Like cyanate but with sulfur. Forms a deep red complex with iron(III)."},
+ {n:"Acetate",f:"C<sub>2</sub>H<sub>3</sub>O<sub>2</sub><sup>−</sup>",c:"−1",d:"Ion from acetic acid (vinegar). Also written CH₃COO⁻."},
+ {n:"Hydrogen carbonate (bicarbonate)",f:"HCO<sub>3</sub><sup>−</sup>",c:"−1",d:"Found in baking soda; helps buffer blood pH."},
+ {n:"Hydrogen sulfate (bisulfate)",f:"HSO<sub>4</sub><sup>−</sup>",c:"−1",d:"Sulfate that kept one hydrogen; it is weakly acidic."},
+ {n:"Dihydrogen phosphate",f:"H<sub>2</sub>PO<sub>4</sub><sup>−</sup>",c:"−1",d:"Phosphate with two hydrogens attached. Used in buffers."},
+ {n:"Hypochlorite",f:"ClO<sup>−</sup>",c:"−1",d:"Active ingredient in bleach."},
+ {n:"Chlorite",f:"ClO<sub>2</sub><sup>−</sup>",c:"−1",d:"Chlorine with two oxygens; used in bleaching and disinfection."},
+ {n:"Chlorate",f:"ClO<sub>3</sub><sup>−</sup>",c:"−1",d:"Chlorine with three oxygens; a strong oxidizer."},
+ {n:"Perchlorate",f:"ClO<sub>4</sub><sup>−</sup>",c:"−1",d:"Chlorine with four oxygens; used in fireworks and rocket fuel."},
+ {n:"Bromate",f:"BrO<sub>3</sub><sup>−</sup>",c:"−1",d:"Bromine with three oxygens; an oxidizing agent."},
+ {n:"Iodate",f:"IO<sub>3</sub><sup>−</sup>",c:"−1",d:"Iodine with three oxygens; used in iodized salt."},
+ {n:"Permanganate",f:"MnO<sub>4</sub><sup>−</sup>",c:"−1",d:"Deep purple strong oxidizer."},
+ {n:"Carbonate",f:"CO<sub>3</sub><sup>2−</sup>",c:"−2",d:"Found in limestone, chalk and seashells."},
+ {n:"Sulfite",f:"SO<sub>3</sub><sup>2−</sup>",c:"−2",d:"Sulfur with three oxygens; used as a food preservative."},
+ {n:"Sulfate",f:"SO<sub>4</sub><sup>2−</sup>",c:"−2",d:"Sulfur with four oxygens; found in gypsum and Epsom salt."},
+ {n:"Thiosulfate",f:"S<sub>2</sub>O<sub>3</sub><sup>2−</sup>",c:"−2",d:"Sulfate with one O replaced by S; used in photography."},
+ {n:"Hydrogen phosphate",f:"HPO<sub>4</sub><sup>2−</sup>",c:"−2",d:"Phosphate with one hydrogen attached."},
+ {n:"Chromate",f:"CrO<sub>4</sub><sup>2−</sup>",c:"−2",d:"Bright yellow ion containing chromium."},
+ {n:"Dichromate",f:"Cr<sub>2</sub>O<sub>7</sub><sup>2−</sup>",c:"−2",d:"Orange ion; a strong oxidizer."},
+ {n:"Oxalate",f:"C<sub>2</sub>O<sub>4</sub><sup>2−</sup>",c:"−2",d:"Found in rhubarb and spinach."},
+ {n:"Peroxide",f:"O<sub>2</sub><sup>2−</sup>",c:"−2",d:"Two oxygens joined by a single bond."},
+ {n:"Mercury(I) (dimercury)",f:"Hg<sub>2</sub><sup>2+</sup>",c:"+2",d:"Two mercury atoms bonded together."},
+ {n:"Phosphate",f:"PO<sub>4</sub><sup>3−</sup>",c:"−3",d:"Essential in DNA, ATP and fertilizers."},
+ {n:"Phosphite",f:"PO<sub>3</sub><sup>3−</sup>",c:"−3",d:"Phosphate with one fewer oxygen."},
+ {n:"Borate",f:"BO<sub>3</sub><sup>3−</sup>",c:"−3",d:"Boron with three oxygens; found in borax products."}
+];
+let deck=[...ions], i=0, flipped=false;
+const card=document.getElementById('card');
+
+function render(){
+  const mode=document.getElementById('mode').value;
+  const ion=deck[i];
+  card.classList.remove('flipped'); flipped=false;
+  const front=document.getElementById('fname');
+  if(mode==='name'){
+    front.textContent=ion.n;
+    bformula.innerHTML=ion.f;
+    bcharge.textContent="Name: "+ion.n+" • Charge: "+ion.c;
+  } else {
+    front.innerHTML=ion.f;
+    bformula.textContent=ion.n;
+    bcharge.textContent="Charge: "+ion.c;
+  }
+  bdesc.textContent=ion.d;
+  progress.textContent="Card "+(i+1)+" of "+deck.length;
+}
+function flip(){flipped=!flipped;card.classList.toggle('flipped',flipped)}
+function next(){i=(i+1)%deck.length;render()}
+function prev(){i=(i-1+deck.length)%deck.length;render()}
+function shuffle(){for(let k=deck.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[deck[k],deck[j]]=[deck[j],deck[k]]}i=0;render()}
+function applyFilter(){
+  const v=document.getElementById('filter').value.replace('−','-');
+  deck=v==='all'?[...ions]:ions.filter(x=>x.c.replace('−','-')===v);
+  i=0;render();
+}
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'){e.preventDefault();flip()}
+  if(e.key==='ArrowRight')next();
+  if(e.key==='ArrowLeft')prev();
+});
+render();
+</script>
+</body>
+</html>
